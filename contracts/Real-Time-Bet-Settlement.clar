@@ -330,3 +330,55 @@
         )
     )
 )
+
+(define-private (sum-winners (player principal) (acc { sum: uint, gid: uint, outcome: uint }))
+    (let (
+        (bet (map-get? bets { game-id: (get gid acc), player: player }))
+    )
+        (match bet
+            some-bet (if (is-eq (get prediction some-bet) (get outcome acc))
+                { sum: (+ (get sum acc) (get amount some-bet)), gid: (get gid acc), outcome: (get outcome acc) }
+                acc
+            )
+            acc
+        )
+    )
+)
+
+(define-read-only (quote-claim (game-id uint) (player principal))
+    (let (
+        (game (map-get? games game-id))
+    )
+        (match game
+            some-game (let (
+                (winner (get winner some-game))
+            )
+                (match winner
+                    some-winner (let (
+                        (bet (map-get? bets { game-id: game-id, player: player }))
+                    )
+                        (match bet
+                            some-bet (if (is-eq (get prediction some-bet) some-winner)
+                                (let (
+                                    (participants (default-to (list) (map-get? game-participants game-id)))
+                                    (acc0 { sum: u0, gid: game-id, outcome: some-winner })
+                                    (accN (fold sum-winners participants acc0))
+                                    (winners-sum (get sum accN))
+                                    (house-fee (/ (* (get total-pool some-game) HOUSE-EDGE) FEE-DENOMINATOR))
+                                    (prize-pool (- (get total-pool some-game) house-fee))
+                                    (share (if (> winners-sum u0) (/ (* prize-pool (get amount some-bet)) winners-sum) u0))
+                                )
+                                    (ok share)
+                                )
+                                (ok u0)
+                            )
+                            ERR-BET-NOT-FOUND
+                        )
+                    )
+                    ERR-GAME-NOT-ENDED
+                )
+            )
+            ERR-INVALID-GAME
+        )
+    )
+)
