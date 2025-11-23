@@ -116,6 +116,19 @@
     )
 )
 
+(define-public (update-game-metadata (game-id uint) (new-metadata (string-ascii 256)))
+    (let (
+        (game (unwrap! (map-get? games game-id) ERR-INVALID-GAME))
+        (is-owner (is-eq tx-sender (var-get contract-owner)))
+        (is-creator (is-eq tx-sender (get creator game)))
+    )
+        (asserts! (or is-owner is-creator) ERR-NOT-AUTHORIZED)
+        (asserts! (is-eq (get status game) u0) ERR-GAME-ENDED)
+        (map-set games game-id (merge game { metadata: new-metadata }))
+        (ok true)
+    )
+)
+
 (define-public (place-bet (game-id uint) (prediction uint) (amount uint))
     (let (
         (game (unwrap! (map-get? games game-id) ERR-INVALID-GAME))
